@@ -1,4 +1,5 @@
 require("dotenv").config();
+console.log("🔍 API KEY LOADED:", process.env.spoonacular_apiKey);
 //#region express configures
 var express = require("express");
 var path = require("path");
@@ -10,6 +11,9 @@ var cors = require('cors')
 var app = express();
 app.use(logger("dev")); //logger
 app.use(express.json()); // parse application/json
+//const cookieParser = require("cookie-parser"); //*****yuval; trying to save the user_id cookie****//
+//app.use(cookieParser());//*****yuval; trying to save the user_id cookie****//
+
 app.use(
   session({
     cookieName: "session", // the cookie key name
@@ -42,15 +46,15 @@ app.get("/",function(req,res)
 // app.use(cors());
 // app.options("*", cors());
 
-// const corsConfig = {
-//   origin: true,
-//   credentials: true
-// };
+const corsConfig = {
+  origin: "http://localhost:8080",
+  credentials: true
+};
 
-// app.use(cors(corsConfig));
-// app.options("*", cors(corsConfig));
+app.use(cors(corsConfig));
+app.options("*", cors(corsConfig));
 
-var port = process.env.PORT || "80"; //local=3000 remote=80
+var port = process.env.PORT || "3000"; //local=3000 remote=80
 //#endregion
 const user = require("./routes/user");
 const recipes = require("./routes/recipes");
@@ -80,8 +84,7 @@ app.get("/alive", (req, res) => res.send("I'm alive"));
 // Routings
 app.use("/users", user);
 app.use("/recipes", recipes);
-app.use("/", auth);
-
+app.use("/auth", auth);
 
 
 
@@ -105,3 +108,4 @@ process.on("SIGINT", function () {
   }
   process.exit();
 });
+//CHIG CHECK

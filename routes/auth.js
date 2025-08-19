@@ -4,43 +4,43 @@ const MySql = require("../routes/utils/MySql");
 const DButils = require("../routes/utils/DButils");
 const bcrypt = require("bcrypt");
 
-router.post("/Register", async (req, res, next) => {
+const {
+  validateUsername,
+  validatePassword,
+  validatePasswordConfirmation,
+  validateCountry
+} = require("./utils/auth_utils");
+
+router.post("/register", async (req, res, next) => {
   try {
-    // parameters exists
-    // valid parameters
-    // username exists
-    let user_details = {
-      username: req.body.username,
-      firstname: req.body.firstname,
-      lastname: req.body.lastname,
-      country: req.body.country,
-      password: req.body.password,
-      email: req.body.email,
-      profilePic: req.body.profilePic
-    }
-    let users = [];
-    users = await DButils.execQuery("SELECT username from users");
+    const { username, firstname, lastname, country, password, email, profilePic, passwordConfirm } = req.body;
 
-    if (users.find((x) => x.username === user_details.username))
+    // Validations
+    validateUsername(username);
+    validatePassword(password);
+    validatePasswordConfirmation(password, passwordConfirm);
+    await validateCountry(country);
+
+    const users = await DButils.execQuery("SELECT username FROM users");
+    if (users.find((u) => u.username === username)) {
       throw { status: 409, message: "Username taken" };
+    }
 
-    // add the new username
-    let hash_password = bcrypt.hashSync(
-      user_details.password,
-      parseInt(process.env.bcrypt_saltRounds)
-    );
-
+    const hashed = bcrypt.hashSync(password, parseInt(process.env.bcrypt_saltRounds));
     await DButils.execQuery(
-      `INSERT INTO users (username, firstname, lastname, country, password, email, profilePic) VALUES ('${user_details.username}', '${user_details.firstname}', '${user_details.lastname}',
-      '${user_details.country}', '${hash_password}', '${user_details.email}', '${user_details.profilePic}')`
+      `INSERT INTO users (username, firstname, lastname, country, password, email, profilePic)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [username, firstname, lastname, country, hashed, email, profilePic]
     );
-    res.status(201).send({ message: "user created", success: true });
-  } catch (error) {
-    next(error);
+
+    res.status(201).send({ message: "User created", success: true });
+  } catch (err) {
+    next(err);
   }
 });
 
-router.post("/Login", async (req, res, next) => {
+
+router.post("/login", async (req, res, next) => {
   try {
     // check that username exists
     const users = await DButils.execQuery("SELECT username FROM users");
@@ -59,7 +59,8 @@ router.post("/Login", async (req, res, next) => {
     }
 
     // Set cookie
-    req.session.user_id = user.user_id;
+    req.session.username = user.username; //yuval ; Added this row 
+    req.session.user_id = user.user_id
     console.log("session user_id login: " + req.session.user_id);
 
     // return cookie
@@ -69,10 +70,19 @@ router.post("/Login", async (req, res, next) => {
   }
 });
 
-router.post("/Logout", function (req, res) {
+router.post("/logout", function (req, res) {
   console.log("session user_id Logout: " + req.session.user_id);
   req.session.reset(); // reset the session info --> send cookie when  req.session == undefined!!
   res.send({ success: true, message: "logout succeeded" });
+});
+
+
+router.get("/isLoggedIn", (req, res) => {
+  if (req.session && req.session.user_id) {
+    res.status(200).json({ loggedIn: true });
+  } else {
+    res.status(200).json({ loggedIn: false });
+  }
 });
 
 module.exports = router;
