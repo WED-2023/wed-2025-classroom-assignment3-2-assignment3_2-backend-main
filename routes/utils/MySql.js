@@ -1,3 +1,4 @@
+// require == import for libs and modulues
 var mysql = require('mysql2');
 require("dotenv").config();
 
@@ -45,7 +46,6 @@ const query = (sql, binding) => {
   });
 };
 module.exports = { pool, connection, query };
-
 
 
 

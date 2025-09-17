@@ -7,9 +7,28 @@ const session = require("client-sessions");
 const DButils = require("./routes/utils/DButils");
 var cors = require('cors')
 
+
 var app = express();
-app.use(logger("dev")); //logger
-app.use(express.json()); // parse application/json
+
+app.use(cors({
+  origin: 'http://localhost:8080',
+  credentials: true
+}));
+
+
+
+app.use(logger("dev")); //logger, each request sent to server will shown in console
+app.use(express.json()); // parse application/json -> even if the request has not send as json
+
+
+app.use(cors({
+  origin: 'http://localhost:8080',
+  credentials: true  
+}));
+
+
+
+// for each request we will open a session for the current client
 app.use(
   session({
     cookieName: "session", // the cookie key name
@@ -18,7 +37,9 @@ app.use(
     duration: 24 * 60 * 60 * 1000, // expired after 20 sec
     activeDuration: 1000 * 60 * 5, // if expiresIn < activeDuration,
     cookie: {
-      httpOnly: false,
+      httpOnly: false, 
+      secure: false,  
+      sameSite: 'lax' 
     }
     //the session will be extended by activeDuration milliseconds
   })
@@ -50,19 +71,18 @@ app.get("/",function(req,res)
 // app.use(cors(corsConfig));
 // app.options("*", cors(corsConfig));
 
-var port = process.env.PORT || "80"; //local=3000 remote=80
-//#endregion
+var port = process.env.PORT || "3000"; //local=3000 remote=80
+//#endregion -> import all request handler files 
 const user = require("./routes/user");
 const recipes = require("./routes/recipes");
 const auth = require("./routes/auth");
 
-
-//#region cookie middleware
+//#region cookie middleware -> check if current client is a sign-up user
 app.use(function (req, res, next) {
   if (req.session && req.session.user_id) {
-    DButils.execQuery("SELECT user_id FROM users")
+    DButils.execQuery("SELECT userID FROM users")
       .then((users) => {
-        if (users.find((x) => x.user_id === req.session.user_id)) {
+        if (users.find((x) => x.userID === req.session.user_id)) {
           req.user_id = req.session.user_id;
         }
         next();
@@ -78,12 +98,12 @@ app.use(function (req, res, next) {
 app.get("/alive", (req, res) => res.send("I'm alive"));
 
 // Routings
-app.use("/users", user);
+app.use("/user", user); // for example, each request starts with /users (in the requested url) will sent to the user = ./routes/user file 
 app.use("/recipes", recipes);
 app.use("/", auth);
 
 
-
+// http:/localhost:3000/users/favorite
 
 
 

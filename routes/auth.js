@@ -1,14 +1,11 @@
 var express = require("express");
 var router = express.Router();
-const MySql = require("../routes/utils/MySql");
-const DButils = require("../routes/utils/DButils");
+const MySql = require("./utils/MySql");
+const DButils = require("./utils/DButils");
 const bcrypt = require("bcrypt");
 
 router.post("/Register", async (req, res, next) => {
   try {
-    // parameters exists
-    // valid parameters
-    // username exists
     let user_details = {
       username: req.body.username,
       firstname: req.body.firstname,
@@ -16,13 +13,15 @@ router.post("/Register", async (req, res, next) => {
       country: req.body.country,
       password: req.body.password,
       email: req.body.email,
-      profilePic: req.body.profilePic
     }
     let users = [];
-    users = await DButils.execQuery("SELECT username from users");
+    users = await DButils.execQuery("SELECT username, email FROM users");
 
     if (users.find((x) => x.username === user_details.username))
       throw { status: 409, message: "Username taken" };
+
+    if (users.find((x) => x.email === user_details.email))
+      throw { status: 409, message: "Email taken" };
 
     // add the new username
     let hash_password = bcrypt.hashSync(
@@ -30,9 +29,10 @@ router.post("/Register", async (req, res, next) => {
       parseInt(process.env.bcrypt_saltRounds)
     );
 
+    // removed profilePic property
     await DButils.execQuery(
-      `INSERT INTO users (username, firstname, lastname, country, password, email, profilePic) VALUES ('${user_details.username}', '${user_details.firstname}', '${user_details.lastname}',
-      '${user_details.country}', '${hash_password}', '${user_details.email}', '${user_details.profilePic}')`
+      `INSERT INTO users (username, firstname, lastname, country, password, email) VALUES ('${user_details.username}', '${user_details.firstname}', '${user_details.lastname}',
+      '${user_details.country}', '${hash_password}', '${user_details.email}')`
     );
     res.status(201).send({ message: "user created", success: true });
   } catch (error) {
@@ -59,7 +59,7 @@ router.post("/Login", async (req, res, next) => {
     }
 
     // Set cookie
-    req.session.user_id = user.user_id;
+    req.session.user_id = user.userID;
     console.log("session user_id login: " + req.session.user_id);
 
     // return cookie
@@ -74,5 +74,17 @@ router.post("/Logout", function (req, res) {
   req.session.reset(); // reset the session info --> send cookie when  req.session == undefined!!
   res.send({ success: true, message: "logout succeeded" });
 });
+
+
+// boolean API interface to validate if there is a loged-in user (and who by userID) or not
+router.get("/isLoggedIn", (req, res) => {
+  if (req.session && req.session.user_id) {
+    res.status(200).send({ isLoggedIn: true, username: req.session.username });
+  } else {
+    res.status(200).send({ isLoggedIn: false });
+  }
+});
+
+
 
 module.exports = router;
